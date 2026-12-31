@@ -1,0 +1,1 @@
+CALL `tot-corp-comer-sbx.promociones.crear_consolidado_promocional`(NULL);

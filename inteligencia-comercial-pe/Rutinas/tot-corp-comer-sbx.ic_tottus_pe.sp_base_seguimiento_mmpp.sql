@@ -1,0 +1,288 @@
+BEGIN
+
+DECLARE DATE_END DATE;
+DECLARE ST_MES STRING;
+
+--SET DATE_INI = '2025-11-01';
+SET DATE_END = LAST_DAY(DATE_INI);
+SET ST_MES = FORMAT_DATE('%Y%m', DATE_INI);
+
+
+/* =====================================================
+   1. VENTAS BASE
+   ===================================================== */
+
+--CREATE OR REPLACE TABLE `tot-corp-comer-sbx.ic_tottus_pe.tb_base_seguimiento_mmpp` PARTITION BY PERIODO AS
+
+DELETE FROM `tot-corp-comer-sbx.ic_tottus_pe.tb_base_seguimiento_mmpp` WHERE PERIODO = DATE_INI;
+
+INSERT INTO `tot-corp-comer-sbx.ic_tottus_pe.tb_base_seguimiento_mmpp`
+
+WITH
+
+ventas_base AS (
+
+SELECT
+  J.ID_SKU,
+    CASE
+      WHEN LF.COD_LOCALFISICO IN (912,930,935,932,959) THEN 'DVD'
+      WHEN UPPER(LF.DESC_LOCALFISICO) LIKE 'HB%' THEN 'PU'
+      WHEN UPPER(LF.DESC_LOCALFISICO) LIKE 'SB%' THEN 'PU'
+      ELSE 'TOTTUS'
+    END AS BANDERA,
+  SUM(TRAN_QTY) UNIDADES_REAL,
+  SUM(TRAN_NET_AMT) VENTA_SI_REAL,
+  SUM(TRAN_NET_AMT) VENTA_REAL,
+  SUM(TRAN_COST_AMT) COSTO_VENTA_REAL
+FROM `tot-bi-corp-datalake-prd.trf_tot_bi_pe_prd_ent.AGG_COMMERCIAL_SALES` V
+LEFT JOIN `tot-bi-corp-datalake-prd.trf_tot_bi_pe_prd_ent.LK_ATR_PRODUCTO`  J
+  ON V.TRAN_PRODUCT_ID = J.ID_SKU
+LEFT JOIN `tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_LK_ORG_LOCALFISICO` LF
+  ON V.TRAN_STORE_ID = LF.ID_LOCALFISICO
+WHERE TRAN_PROCESS_DTTM BETWEEN DATE_INI AND DATE_END
+AND SUBSTR(J.DIVISION,1,3) IN ('J01','J02', 'J05')
+AND ID_LOCALFISICO NOT IN (139)
+GROUP BY ID_SKU, BANDERA
+
+
+),
+
+/* =====================================================
+   2. COSTO RECIBO (SKU + BANDERA)
+   ===================================================== */
+costo_recibo_base AS (
+  SELECT
+  T1.ID_SKU,
+  CASE
+      WHEN LF.COD_LOCALFISICO IN (912,930,935,932,959) THEN 'DVD'
+      WHEN UPPER(LF.DESC_LOCALFISICO) LIKE 'HB%' THEN 'PU'
+      WHEN UPPER(LF.DESC_LOCALFISICO) LIKE 'SB%' THEN 'PU'
+      ELSE 'TOTTUS'
+    END AS BANDERA,
+  SUM(T1.F_COSTORECIBO) AS COSTO_RECIBO_REAL,
+  FROM `tot-bi-corp-datalake-prd.trf_tot_bi_pe_prd_ent.AGG_PURCHASE_PROV` T1
+  LEFT JOIN `tot-bi-corp-datalake-prd.trf_tot_bi_pe_prd_ent.LK_ATR_PRODUCTO` T2
+    ON T1.ID_SKU = T2.ID_SKU
+  LEFT JOIN `tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_LK_ORG_LOCALFISICO` LF
+    ON T1.ID_LOCALFISICO = LF.ID_LOCALFISICO
+  WHERE T1.FECHA_PROCESO BETWEEN DATE_INI AND DATE_END
+  AND T1.ID_LOCALFISICO NOT IN (139)
+  AND T2.COD_DIVISION IN ('J01','J02', 'J05')
+  GROUP BY ID_SKU, BANDERA
+),
+
+/* =====================================================
+   3. MERMAS Y REVAL (SKU + BANDERA)
+   ===================================================== */
+reval_merma_base AS (
+  SELECT
+    I.PRODUCT_ID AS ID_SKU,
+    CASE
+      WHEN LF.COD_LOCALFISICO IN (912,930,935,932,959) THEN 'DVD'
+      WHEN UPPER(LF.DESC_LOCALFISICO) LIKE 'HB%' THEN 'PU'
+      WHEN UPPER(LF.DESC_LOCALFISICO) LIKE 'SB%' THEN 'PU'
+      ELSE 'TOTTUS'
+    END AS BANDERA,
+    SUM(I.F_BAJAS) AS MERMA_CONOCIDA,
+    SUM(I.F_MERMA_DESCONOCIDA) AS MERMA_DESCONOCIDA,
+    SUM(I.F_REVAL) AS REVAL
+  FROM `tot-bi-corp-datalake-prd.trf_tot_bi_pe_prd_ent.AGG_ADJUST_INVENTORY` I
+  LEFT JOIN `tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_LK_ORG_LOCALFISICO` LF
+    ON I.STORE_ID = LF.ID_LOCALFISICO
+  LEFT JOIN `tot-bi-corp-datalake-prd.trf_tot_bi_pe_prd_ent.LK_ATR_PRODUCTO` T2
+    ON I.PRODUCT_ID = T2.ID_SKU
+  WHERE I.FECHA_PROCESO BETWEEN DATE_INI AND DATE_END
+    AND T2.COD_DIVISION IN ('J01','J02', 'J05')
+    AND LF.ID_LOCALFISICO NOT IN (139)
+  GROUP BY ID_SKU, BANDERA
+),
+
+/* =====================================================
+   4. FILL RATE (SKU + BANDERA)
+   ===================================================== */
+fillrate_base AS (
+  SELECT
+    A.ID_SKU,
+    CASE
+      WHEN LF.COD_LOCALFISICO IN (912,930,935,932,959) THEN 'DVD'
+      WHEN UPPER(LF.DESC_LOCALFISICO) LIKE 'HB%' THEN 'PU'
+      WHEN UPPER(LF.DESC_LOCALFISICO) LIKE 'SB%' THEN 'PU'
+      ELSE 'TOTTUS'
+    END AS BANDERA,
+    SUM(A.F_UNIDADESRECIBIDO) F_UNIDADESRECIBIDO,
+    SUM(A.F_UNIDADESSOLICITADO) F_UNIDADESSOLICITADO
+  FROM `btot-pe-prd-dispoinformacion.tot_bi_planificacion_pe.TB_TOT_BI_PE_PNT_FILLRATE_PROVEEDOR` A
+  LEFT JOIN `tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_LK_ORG_LOCALFISICO` LF
+    ON A.ID_LOCALFISICO = LF.ID_LOCALFISICO
+  LEFT JOIN `tot-bi-corp-datalake-prd.trf_tot_bi_pe_prd_ent.LK_ATR_PRODUCTO` T2
+    ON A.ID_SKU = T2.ID_SKU
+  WHERE A.ID_DIAANALISIS BETWEEN DATE_INI AND DATE_END
+  AND T2.COD_DIVISION IN ('J01','J02', 'J05')
+  GROUP BY ID_SKU, BANDERA
+),
+
+/* =====================================================
+   5. DOH (SKU + BANDERA)
+   ===================================================== */
+doh_base AS (
+
+  SELECT
+      FT.PROD_ID AS ID_SKU,
+     CASE
+      WHEN LF.COD_LOCALFISICO IN (912,930,935,932,959) THEN 'DVD'
+      WHEN UPPER(LF.DESC_LOCALFISICO) LIKE 'HB%' THEN 'PU'
+      WHEN UPPER(LF.DESC_LOCALFISICO) LIKE 'SB%' THEN 'PU'
+      ELSE 'TOTTUS'
+     END AS BANDERA,
+      SUM(FT.F_COSTOINVENTARIOCONTA) AS COSTOINVENTARIOCONTA,
+      SUM(FT.F_COSTOINVENTARIODISPO) AS COSTOINVENTARIODISPO,
+      SUM(FT.COSTOVENTAPROMEDIOU4SEM) AS COSTOVENTAPROMEDIOU4SEM,
+      SUM(FT.COSTOVENTAPROMEDIOU12MES) AS COSTOVENTAPROMEDIOU12MES
+  FROM `tot-bi-corp-tottusone-prd.tot_bi_planificacion_pe_vw.SVW_BTD_PE_FT_DOH_MONTH` FT
+    LEFT JOIN `tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_LK_ORG_LOCALFISICO` LF
+      ON FT.loc_id = LF.ID_LOCALFISICO
+    LEFT JOIN `tot-bi-corp-datalake-prd.trf_tot_bi_pe_prd_ent.LK_ATR_PRODUCTO` T2
+      ON FT.prod_id = T2.ID_SKU
+    WHERE FT.day_id BETWEEN DATE_INI AND DATE_END
+    AND T2.COD_DIVISION IN ('J01','J02', 'J05')
+    GROUP BY ID_SKU, BANDERA
+),
+
+/* =====================================================
+   6. UNIVERSO SKU + BANDERA
+   ===================================================== */
+skus_universo AS (
+
+  SELECT ID_SKU, BANDERA FROM ventas_base
+  UNION DISTINCT
+  SELECT ID_SKU, BANDERA FROM costo_recibo_base
+  UNION DISTINCT
+  SELECT ID_SKU, BANDERA FROM reval_merma_base
+  UNION DISTINCT
+  SELECT ID_SKU, BANDERA FROM fillrate_base
+  UNION DISTINCT
+  SELECT ID_SKU, BANDERA FROM doh_base
+),
+
+/* =====================================================
+   7. ATRIBUTOS SKU
+   ===================================================== */
+sku_atributos AS (
+  SELECT
+    S.ID_SKU,
+    S.COD_SKU,
+    S.DESC_SKU,
+    S.DESC_PROVEEDOR,
+    S.DESC_MARCA AS MARCA,
+    CASE WHEN MP.ID_SKU IS NOT NULL THEN 'PROPIA' ELSE 'NO PROPIA' END AS TIPO_MARCA,
+    CASE
+      WHEN S.COD_DIVISION IN ('J01','J02','J03','J04','J05','J06','J07') THEN 'FOOD'
+      WHEN S.COD_DIVISION IN ('J08','J09','J10','J11') THEN 'NON-FOOD'
+      ELSE 'OTRO'
+    END AS CATEGORIA,
+    S.COD_DIVISION,
+    S.DESC_DIVISION,
+    S.COD_DEPARTAMENTO,
+    S.DESC_DEPARTAMENTO,
+    S.COD_SUBDEPARTAMENTO,
+    S.DESC_SUBDEPARTAMENTO,
+    S.COD_CLASE,
+    S.DESC_CLASE,
+    S.COD_SUBCLASE,
+    S.DESC_SUBCLASE,
+    LZ.YEAR AS ANIO_LANZAMIENTO,
+    E.ESTADO_2 AS ESTADO_2
+  FROM `tot-corp-comer-sbx.ic_tottus_pe.svw_atrb_sku` S
+  LEFT JOIN `tot-corp-comer-sbx.ic_tottus_pe.LK_PRO_MARCA_PROPIA` MP
+    ON S.ID_SKU= MP.ID_SKU
+  LEFT JOIN (SELECT DISTINCT COD_SKU, YEAR 
+      FROM `btot-pe-prd-dispoinformacion.VA_dataentries.DE_MMPP_LANZAMIENTOS`) LZ
+    ON S.COD_SKU = LZ.COD_SKU
+  LEFT JOIN (SELECT DISTINCT COD_SKU, ESTADO_2 
+      FROM `btot-pe-prd-dispoinformacion.VA_dataentries.DE_MMPP_ESTADO_2`) E
+    ON S.COD_SKU = E.COD_SKU
+),
+
+/* =====================================================
+   8. BASE FINAL
+   ===================================================== */
+ventas_reparto AS (
+  SELECT
+    U.BANDERA,
+    U.ID_SKU,
+    SA.COD_SKU,
+    SA.DESC_SKU,
+    SA.DESC_PROVEEDOR,
+    SA.MARCA,
+    SA.TIPO_MARCA,
+    SA.CATEGORIA,
+    SA.COD_DIVISION,
+    SA.DESC_DIVISION,
+    SA.COD_DEPARTAMENTO,
+    SA.DESC_DEPARTAMENTO,
+    SA.COD_SUBDEPARTAMENTO,
+    SA.DESC_SUBDEPARTAMENTO,
+    SA.COD_CLASE, 
+    SA.DESC_CLASE,
+    SA.COD_SUBCLASE,
+    SA.DESC_SUBCLASE,
+    COALESCE(SA.ANIO_LANZAMIENTO,'RESTO') AS ANIO_LANZAMIENTO,
+    COALESCE(SA.ESTADO_2, 'ND') AS ESTADO_2,
+    SUM(COALESCE(V.UNIDADES_REAL,0)) AS UNIDADES,
+    SUM(COALESCE(V.VENTA_SI_REAL,0)) AS VENTA_SI,
+    SUM(COALESCE(V.VENTA_REAL,0)) AS VENTA,
+    SUM(COALESCE(V.COSTO_VENTA_REAL,0)) AS COSTO_VENTA,
+    SUM(COALESCE(C.COSTO_RECIBO_REAL,0)) AS COSTO_RECIBO,
+    SUM(COALESCE(RM.MERMA_CONOCIDA,0)) AS MERMA_CONOCIDA,
+    SUM(COALESCE(RM.MERMA_DESCONOCIDA,0)) AS MERMA_DESCONOCIDA,
+
+    -- REVISAR ESTO
+    SUM(COALESCE(RM.REVAL,0)) AS REVAL,
+    SUM(COALESCE(FR.F_UNIDADESRECIBIDO,0)) AS UNIDADESRECIBIDO,
+    SUM(COALESCE(FR.F_UNIDADESSOLICITADO,0)) AS UNIDADESSOLICITADO,
+
+    SUM(COALESCE(D.COSTOINVENTARIOCONTA,0)) AS COSTOINVENTARIOCONTA,
+    SUM(COALESCE(D.COSTOINVENTARIODISPO,0)) AS COSTOINVENTARIODISPO,
+    SUM(COALESCE(D.COSTOVENTAPROMEDIOU4SEM,0)) AS COSTOVENTAPROMEDIOU4SEM,
+    MAX(COALESCE(D.COSTOVENTAPROMEDIOU12MES,0)) AS COSTOVENTAPROMEDIOU12MES,
+
+  FROM skus_universo U
+  LEFT JOIN ventas_base V
+    ON U.ID_SKU = V.ID_SKU AND U.BANDERA = V.BANDERA
+  LEFT JOIN costo_recibo_base C
+    ON U.ID_SKU = C.ID_SKU AND U.BANDERA = C.BANDERA
+  LEFT JOIN reval_merma_base RM
+    ON U.ID_SKU = RM.ID_SKU AND U.BANDERA = RM.BANDERA
+  LEFT JOIN fillrate_base FR
+    ON U.ID_SKU = FR.ID_SKU AND U.BANDERA = FR.BANDERA
+  LEFT JOIN doh_base D
+    ON U.ID_SKU = D.ID_SKU AND U.BANDERA = D.BANDERA
+  LEFT JOIN sku_atributos SA
+    ON U.ID_SKU = SA.ID_SKU
+  GROUP BY
+  U.BANDERA,
+  U.ID_SKU,
+  SA.COD_SKU,
+  SA.DESC_SKU,
+  SA.DESC_PROVEEDOR,
+  SA.MARCA,
+  SA.TIPO_MARCA,
+  SA.CATEGORIA,
+  SA.COD_DIVISION,
+  SA.DESC_DIVISION,
+  SA.COD_DEPARTAMENTO,
+  SA.DESC_DEPARTAMENTO,
+  SA.COD_SUBDEPARTAMENTO,
+  SA.DESC_SUBDEPARTAMENTO,
+  SA.COD_CLASE, 
+  SA.DESC_CLASE,
+  SA.COD_SUBCLASE,
+  SA.DESC_SUBCLASE,
+  SA.ANIO_LANZAMIENTO,
+  SA.ESTADO_2
+)
+
+
+SELECT DATE_INI AS PERIODO, * FROM ventas_reparto;
+
+END

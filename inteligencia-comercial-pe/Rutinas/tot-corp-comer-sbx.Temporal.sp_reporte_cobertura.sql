@@ -1,0 +1,281 @@
+BEGIN 
+	
+DECLARE FECHA DATE;
+SET FECHA = FECHAI;
+
+ 
+--SELECT * FROM tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_FT_INVENTARIO WHERE ID_LOCALFISICO = 86 AND ID_DIAINVENTARIO = '2025-07-15';
+ 
+CREATE OR REPLACE TABLE tot-corp-comer-sbx.Temporal.Tb_Reporte_Cobertura AS
+
+--DECLARE FECHA DATE;
+--SET FECHA = FECHAI;
+
+
+
+WITH 
+
+base_inventario AS (
+    SELECT
+        ID_SKU,  
+        ID_DIAINVENTARIO,
+        ID_LOCALFISICO,
+        F_COSTOINVENTARIODISPO,
+        F_UNIDADESINVENTARIOCONTA,
+        F_MONTOINVENTARIODISPO,
+        CONCAT(ID_SKU, '#', ID_LOCALFISICO) AS ID_SKU_LOCAL
+    FROM tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_FT_INVENTARIO
+    WHERE ID_DIAINVENTARIO = FECHA
+    ),
+    
+ventas_7D AS (
+    SELECT  
+        ID_SKU,
+        ID_LOCALFISICO,
+        SUM(F_MONTOVENTA) AS VENTA,
+        SUM(F_MONTOVENTASINIMPUESTO) AS VENTA_SI,
+        SUM(F_COSTOVENTA) AS VENTACOSTO,
+        SUM(F_UNIDADESVENTA) AS VENTAUNIDADES
+    FROM tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_FT_VENTA
+    WHERE ID_DIAVENTA >= DATE_SUB(FECHA, INTERVAL 7 DAY)
+    GROUP BY ID_SKU, ID_LOCALFISICO
+),
+ventas_30D AS (
+    SELECT  
+        ID_SKU,
+        ID_LOCALFISICO,
+        SUM(F_MONTOVENTA) AS VENTA,
+        SUM(F_MONTOVENTASINIMPUESTO) AS VENTA_SI,
+        SUM(F_COSTOVENTA) AS VENTACOSTO,
+        SUM(F_UNIDADESVENTA) AS VENTAUNIDADES
+    FROM tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_FT_VENTA
+    WHERE ID_DIAVENTA >= DATE_SUB(FECHA, INTERVAL 30 DAY)
+    GROUP BY ID_SKU, ID_LOCALFISICO
+),
+ventas_60D AS (
+    SELECT  
+        ID_SKU,
+        ID_LOCALFISICO,
+        SUM(F_MONTOVENTA) AS VENTA,
+        SUM(F_MONTOVENTASINIMPUESTO) AS VENTA_SI,
+        SUM(F_COSTOVENTA) AS VENTACOSTO,
+        SUM(F_UNIDADESVENTA) AS VENTAUNIDADES
+    FROM tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_FT_VENTA
+    WHERE ID_DIAVENTA >= DATE_SUB(FECHA, INTERVAL 60 DAY)
+    GROUP BY ID_SKU, ID_LOCALFISICO
+),
+ventas_90D AS (
+    SELECT  
+        ID_SKU,
+        ID_LOCALFISICO,
+        SUM(F_MONTOVENTA) AS VENTA,
+        SUM(F_MONTOVENTASINIMPUESTO) AS VENTA_SI,
+        SUM(F_COSTOVENTA) AS VENTACOSTO,
+        SUM(F_UNIDADESVENTA) AS VENTAUNIDADES
+    FROM tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_FT_VENTA
+    WHERE ID_DIAVENTA >= DATE_SUB(FECHA, INTERVAL 90 DAY)
+    GROUP BY ID_SKU, ID_LOCALFISICO
+),
+ventas_180D AS (
+    SELECT  
+        ID_SKU,
+        ID_LOCALFISICO,
+        SUM(F_MONTOVENTA) AS VENTA,
+        SUM(F_MONTOVENTASINIMPUESTO) AS VENTA_SI,
+        SUM(F_COSTOVENTA) AS VENTACOSTO,
+        SUM(F_UNIDADESVENTA) AS VENTAUNIDADES
+    FROM tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_FT_VENTA
+    WHERE ID_DIAVENTA >= DATE_SUB(FECHA, INTERVAL 180 DAY)
+    GROUP BY ID_SKU, ID_LOCALFISICO
+),
+ventas_360D AS (
+    SELECT  
+        ID_SKU,
+        ID_LOCALFISICO,
+        SUM(F_MONTOVENTA) AS VENTA,
+        SUM(F_MONTOVENTASINIMPUESTO) AS VENTA_SI,
+        SUM(F_COSTOVENTA) AS VENTACOSTO,
+        SUM(F_UNIDADESVENTA) AS VENTAUNIDADES
+    FROM tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_FT_VENTA
+    WHERE ID_DIAVENTA >= DATE_SUB(FECHA, INTERVAL 365 DAY)
+    GROUP BY ID_SKU, ID_LOCALFISICO
+),
+sku_info AS (
+    SELECT
+        ID_SKU,
+        COD_SKU,
+        ID_MARCA,
+        ID_ESTADO,
+        ID_SUBCLASE,
+        ID_CLASE,
+        ID_DIVISION,
+        FEC_ACT_ESTADO,
+        ID_SUPDEPARTAMENTO,
+        ID_DEPARTAMENTO,
+        DESC_SKU
+    FROM tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_LK_PRO_SKU
+),
+estado_info AS (
+    SELECT
+        ID_ESTADO,
+        COD_ESTADO,
+        DESC_ESTADO
+    FROM tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_LK_PRO_ESTADO
+),
+clase_info AS (
+    SELECT
+        ID_CLASE,
+        COD_CLASE,
+        DESC_CLASE
+    FROM tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_LK_PRO_CLASE
+),
+subclase_info AS (
+    SELECT
+        ID_SUBCLASE,
+        COD_SUBCLASE,
+        DESC_SUBCLASE
+    FROM tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_LK_PRO_SUBCLASE
+),
+division_info AS (
+    SELECT
+        ID_DIVISION,
+        DESC_DIVISION,
+        COD_DIVISION
+    FROM tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_LK_PRO_DIVISION
+),
+supdepartamento_info AS (
+    SELECT
+        ID_SUPDEPARTAMENTO,
+        COD_SUBDEPARTAMENTO,
+        DESC_SUBDEPARTAMENTO
+    FROM tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_LK_PRO_SUBDEPARTAMENTO
+),
+departamento_info AS (
+    SELECT
+        ID_DEPARTAMENTO,
+        COD_DEPARTAMENTO,
+        DESC_DEPARTAMENTO
+    FROM tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_LK_PRO_DEPARTAMENTO
+),
+local_info AS (
+    SELECT
+        ID_LOCALFISICO,
+        COD_LOCALFISICO,
+        DESC_LOCALFISICO,
+        DESC_EMPRESAFISICO,
+        CODFORMATO
+    FROM tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_LK_ORG_LOCALFISICO
+),
+marca AS (
+    SELECT
+        ID_MARCA,
+        COD_MARCA,
+        DESC_MARCA
+    FROM tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_LK_PRO_MARCA
+)
+SELECT
+	b.ID_DIAINVENTARIO,
+	CASE
+	    WHEN L.COD_LOCALFISICO IN (912,930,932,935,959) THEN 'DVD'
+	    WHEN UPPER(L.DESC_LOCALFISICO) LIKE "HB%" OR UPPER(L.DESC_LOCALFISICO) LIKE "SB%" THEN 'PRECIO UNO'
+	    ELSE 'TOTTUS'
+	END BANDERA,
+	CASE
+	    WHEN L.COD_LOCALFISICO = 912 THEN '.FCOM'
+	    WHEN L.COD_LOCALFISICO = 930 THEN 'FAZIL'
+	    WHEN L.COD_LOCALFISICO = 935 THEN 'LINIO'
+	    WHEN L.COD_LOCALFISICO = 932 THEN 'LM'
+	    WHEN L.COD_LOCALFISICO = 959 THEN 'LM'
+	    WHEN UPPER(L.DESC_LOCALFISICO) LIKE "HB%" THEN "HB"
+	    WHEN UPPER(L.DESC_LOCALFISICO) LIKE "SB%" THEN "SB"
+	    ELSE "TOTTUS"
+	END SUB_BANDERA,    
+	s.COD_SKU,
+    s.DESC_SKU,
+    l.COD_LOCALFISICO,
+    l.DESC_LOCALFISICO,
+    l.DESC_EMPRESAFISICO,
+    l.CODFORMATO,
+    e.COD_ESTADO,
+    e.DESC_ESTADO,
+    d.COD_DIVISION,
+    d.DESC_DIVISION,
+    dp.COD_DEPARTAMENTO,
+    dp.DESC_DEPARTAMENTO,
+    sp.COD_SUBDEPARTAMENTO,
+    sp.DESC_SUBDEPARTAMENTO,
+    m.cod_marca,
+    m.desc_marca,
+    c.COD_CLASE,
+    c.DESC_CLASE,
+    sc.COD_SUBCLASE,
+    sc.DESC_SUBCLASE,  
+    s.FEC_ACT_ESTADO,
+    CASE
+    	WHEN C.DESC_CLASE LIKE '%INSUMO%' THEN 1
+	    ELSE 0
+    END INSUMO,    
+    SUM(b.F_COSTOINVENTARIODISPO) COSTOINVENTARIODISPO,
+    SUM(b.F_MONTOINVENTARIODISPO) STOCKS,
+    SUM(b.F_UNIDADESINVENTARIOCONTA) STOCKQ,
+    SUM(v7.VENTA) AS VENTA_7D,
+    SUM(v7.VENTA_SI) AS VENTA_SI_7D,
+    SUM(v7.VENTACOSTO) AS VENTACOSTO_7D,
+    SUM(v7.VENTAUNIDADES) AS VENTAUNIDADES_7D,
+    SUM(v30.VENTA) AS VENTA_30D,
+    SUM(v30.VENTA_SI) AS VENTA_SI_30D,
+    SUM(v30.VENTACOSTO) AS VENTACOSTO_30D,
+    SUM(v30.VENTAUNIDADES) AS VENTAUNIDADES_30D,
+    SUM(v60.VENTA) AS VENTA_60D,
+    SUM(v60.VENTA_SI) AS VENTA_SI_60D,
+    SUM(v60.VENTACOSTO) AS VENTACOSTO_60D,
+    SUM(v60.VENTAUNIDADES) AS VENTAUNIDADES_60D,
+    SUM(v90.VENTA) AS VENTA_90D,
+    SUM(v90.VENTA_SI) AS VENTA_SI_90D,
+    SUM(v90.VENTACOSTO) AS VENTACOSTO_90D,
+    SUM(v90.VENTAUNIDADES) AS VENTAUNIDADES_90D,
+    SUM(v180.VENTA) AS VENTA_180D,
+    SUM(v180.VENTA_SI) AS VENTA_SI_180D,
+    SUM(v180.VENTACOSTO) AS VENTACOSTO_180D,
+    SUM(v180.VENTAUNIDADES) AS VENTAUNIDADES_180D,    
+    SUM(v360.VENTA) AS VENTA_360D,
+    SUM(v360.VENTA_SI) AS VENTA_SI_360D,
+    SUM(v360.VENTACOSTO) AS VENTACOSTO_360D,
+    SUM(v360.VENTAUNIDADES) AS VENTAUNIDADES_360D,    
+
+FROM base_inventario b
+LEFT JOIN ventas_7D v7
+    ON b.ID_SKU = v7.ID_SKU AND b.ID_LOCALFISICO = v7.ID_LOCALFISICO
+LEFT JOIN ventas_30D v30
+    ON b.ID_SKU = v30.ID_SKU AND b.ID_LOCALFISICO = v30.ID_LOCALFISICO
+LEFT JOIN ventas_60D v60
+    ON b.ID_SKU = v60.ID_SKU AND b.ID_LOCALFISICO = v60.ID_LOCALFISICO
+LEFT JOIN ventas_90D v90
+    ON b.ID_SKU = v90.ID_SKU AND b.ID_LOCALFISICO = V90.ID_LOCALFISICO
+LEFT JOIN ventas_180D v180
+    ON b.ID_SKU = v180.ID_SKU AND b.ID_LOCALFISICO = v180.ID_LOCALFISICO
+LEFT JOIN ventas_360D v360
+    ON b.ID_SKU = v360.ID_SKU AND b.ID_LOCALFISICO = v360.ID_LOCALFISICO
+LEFT JOIN sku_info s
+    ON b.ID_SKU = s.ID_SKU
+LEFT JOIN estado_info e
+    ON s.ID_ESTADO = e.ID_ESTADO
+LEFT JOIN clase_info c
+    ON s.ID_CLASE = c.ID_CLASE
+LEFT JOIN subclase_info sc
+    ON s.ID_SUBCLASE = sc.ID_SUBCLASE
+LEFT JOIN division_info d
+    ON s.ID_DIVISION = d.ID_DIVISION
+LEFT JOIN supdepartamento_info sp
+    ON s.ID_SUPDEPARTAMENTO = sp.ID_SUPDEPARTAMENTO
+LEFT JOIN departamento_info dp
+    ON s.ID_DEPARTAMENTO = dp.ID_DEPARTAMENTO
+LEFT JOIN local_info l
+    ON b.ID_LOCALFISICO = l.ID_LOCALFISICO
+LEFT JOIN marca m
+	ON s.id_marca = m.id_marca
+WHERE l.cod_localfisico <= 499
+AND D.COD_DIVISION IN ('J01','J02','J03','J04','J05','J06','J07','J08','J09','J10','J11')
+GROUP BY 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25;
+
+END

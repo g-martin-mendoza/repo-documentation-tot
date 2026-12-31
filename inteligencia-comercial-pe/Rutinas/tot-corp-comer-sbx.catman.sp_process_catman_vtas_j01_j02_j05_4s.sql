@@ -1,0 +1,39 @@
+BEGIN
+
+  
+DECLARE FEC_PROCESO DATE;
+DECLARE FECINI DATE;
+DECLARE FECFIN DATE;
+
+SET FEC_PROCESO = DATE(DATE_SUB(CURRENT_DATE(), INTERVAL 1 DAY))
+;
+
+SET FECINI = ( SELECT MIN(ID_DIAANALISIS) FROM `tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_LK_TIM_DIAANALISIS`
+                  WHERE ID_SEMANACANALISIS = (SELECT MAX(ID_SEMANACANALISIS) FROM `tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_LK_TIM_DIAANALISIS` WHERE ID_DIAANALISIS = DATE_SUB(FEC_PROCESO, INTERVAL 28 DAY))
+             );
+
+SET FECFIN = ( SELECT MAX(ID_DIAANALISIS) FROM `tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_LK_TIM_DIAANALISIS`
+                  WHERE ID_SEMANACANALISIS = (SELECT MAX(ID_SEMANACANALISIS) FROM `tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_LK_TIM_DIAANALISIS` WHERE ID_DIAANALISIS = DATE_SUB(FEC_PROCESO, INTERVAL 7 DAY))
+             );
+
+CREATE OR REPLACE TABLE `tot-corp-comer-sbx.catman.WRK_TOT_BI_PE_CATMAN_VENTAS_J01_J02_J05_4S` AS
+
+SELECT
+T1.TRAN_PRODUCT_ID AS ID_SKU,
+T2.COD_SKU,
+T1.TRAN_STORE_ID AS ID_LOCALFISICO,
+T3.COD_LOCALFISICO,
+ROUND(SUM(IFNULL(T1.TRAN_NET_AMT,0)),2) MONTOVENTASI,
+ROUND(SUM(IFNULL(T1.TRAN_COST_AMT,0)),2) COSTOVENTA,
+ROUND(SUM(IFNULL(T1.TRAN_QTY,0)),2) UNIDADESVENTA,
+FROM `tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_trf_tot_bi_pe_prd_ent.svw_AGG_COMMERCIAL_SALES` T1
+LEFT JOIN `tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_trf_tot_bi_pe_prd_ent.svw_LK_ATR_PRODUCTO` T2
+  ON T1.TRAN_PRODUCT_ID = T2.ID_SKU
+LEFT JOIN `tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_LK_ORG_LOCALFISICO` T3
+  ON T1.TRAN_STORE_ID = T3.ID_LOCALFISICO
+WHERE COD_DIVISION IN ('J01','J02','J03','J04','J05','J06','J07','J08','J09','J10','J11','J12')
+AND TRAN_PROCESS_DTTM BETWEEN FECINI AND FECFIN
+GROUP BY 1,2,3,4
+;
+
+END

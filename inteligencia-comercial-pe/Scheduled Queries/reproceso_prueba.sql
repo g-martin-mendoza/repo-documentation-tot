@@ -1,0 +1,72 @@
+CREATE OR REPLACE PROCEDURE `tot-corp-comer-sbx.ic_tottus_pe.sp_reporte_venta_volumen_semanal_tickets`()
+BEGIN
+
+  DECLARE FECHA_INI DATE DEFAULT DATE_TRUNC(DATE_SUB(CURRENT_DATE(), INTERVAL 1 WEEK), WEEK(MONDAY));
+  DECLARE FECHA_FIN DATE DEFAULT DATE_ADD(FECHA_INI, INTERVAL 6 DAY);
+
+  TRUNCATE TABLE `tot-corp-comer-sbx.ic_tottus_pe.tb_reporte_venta_volumen_semanal_tickets`;
+
+  INSERT INTO `tot-corp-comer-sbx.ic_tottus_pe.tb_reporte_venta_volumen_semanal_tickets`
+  (
+    FECHAPROCESO, FECHA_INICIO, FECHA_FIN_SEMANA, BANDERA,
+    COD_LOCALFISICO, DESC_LOCALFISICO, COD_DIVISION, DESC_DIVISION,
+    COD_SKU, DESC_SKU,
+    ID_DIAVENTA, NUM_TRANSACVENTA,
+    UNIDADESVENTA, MONTOVENTA, MONTOVENTASINIMPUESTO
+  )
+  WITH VENTA_VOLUMEN_MANUAL AS (
+    SELECT A.NUM_TRANSACVENTA
+    FROM `tot-corp-comer-sbx.ic_dataentry.de_base_historica_venta_volumen` VM
+    LEFT JOIN `tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_LK_ORG_LOCALFISICO` L
+      ON CAST(VM.COD_LOCAL AS INT64) = L.COD_LOCALFISICO
+    LEFT JOIN `tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_FT_VENTA` A
+      ON A.ID_DIAVENTA = VM.FECHA_VENTA
+      AND L.ID_LOCALFISICO = A.ID_LOCALFISICO
+      AND A.ID_TERMINAL = CAST(VM.ID_TERMINAL AS INT64)
+      AND A.TRX = CAST(VM.COD_TRANSACCION AS INT64)
+    WHERE A.ID_DIAVENTA BETWEEN FECHA_INI AND FECHA_FIN
+    GROUP BY 1
+  ),
+
+  TICKETS_VOLUMEN AS (
+    SELECT
+      FECHA_FIN AS FECHAPROCESO,
+      FECHA_INI AS FECHA_INICIO,
+      FECHA_FIN AS FECHA_FIN_SEMANA,
+      CASE
+        WHEN L.COD_LOCALFISICO IN (912,930,932,935,959) THEN 'DVD'
+        WHEN UPPER(L.DESC_LOCALFISICO) LIKE 'HB%' OR UPPER(L.DESC_LOCALFISICO) LIKE 'SB%' THEN 'PRECIO UNO'
+        ELSE 'TOTTUS'
+      END AS BANDERA,
+      CAST(L.COD_LOCALFISICO AS STRING) AS COD_LOCALFISICO,
+      L.DESC_LOCALFISICO,
+      D.COD_DIVISION,
+      D.DESC_DIVISION,
+      S.COD_SKU,
+      S.DESC_SKU,
+      V.ID_DIAVENTA,
+      CAST(V.NUM_TRANSACVENTA AS STRING) AS NUM_TRANSACVENTA,
+      CAST(SUM(V.F_UNIDADESVENTA)         AS NUMERIC) AS UNIDADESVENTA,
+      CAST(SUM(V.F_MONTOVENTA)            AS NUMERIC) AS MONTOVENTA,
+      CAST(SUM(V.F_MONTOVENTASINIMPUESTO) AS NUMERIC) AS MONTOVENTASINIMPUESTO
+    FROM `tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_FT_VENTA` V
+    INNER JOIN `tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_LK_ORG_LOCALFISICO` L
+      ON V.ID_LOCALFISICO = L.ID_LOCALFISICO
+    INNER JOIN `tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_LK_PRO_SKU` S
+      ON V.ID_SKU = S.ID_SKU
+    LEFT JOIN `tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_LK_PRO_DIVISION` D
+      ON S.ID_DIVISION = D.ID_DIVISION
+    WHERE V.ID_DIAVENTA BETWEEN FECHA_INI AND FECHA_FIN
+      AND V.ID_TIPOTRANSACVENTA IN (1, 30, 31)
+      AND V.NUM_TRANSACVENTA NOT IN (SELECT NUM_TRANSACVENTA FROM VENTA_VOLUMEN_MANUAL)
+    GROUP BY 1,2,3,4,5,6,7,8,9,10,11,12
+    HAVING SUM(V.F_UNIDADESVENTA) >= 50
+  )
+
+  SELECT T.*
+  FROM TICKETS_VOLUMEN T
+  INNER JOIN `tot-corp-comer-sbx.ic_tottus_pe.tb_reporte_venta_volumen_semanal` R
+    ON T.COD_LOCALFISICO = CAST(R.COD_LOCALFISICO AS STRING)
+    AND T.COD_SKU = R.COD_SKU;
+
+END

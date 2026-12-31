@@ -1,0 +1,1 @@
+CALL `tot-corp-comer-sbx.tot_bi_comercial_pe_prd.SP_AGG_PAYMENT_METHODS_SBX`();

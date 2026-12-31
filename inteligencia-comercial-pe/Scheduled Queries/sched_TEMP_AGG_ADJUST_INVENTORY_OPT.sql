@@ -1,0 +1,435 @@
+CREATE OR REPLACE TABLE `tot-corp-comer-sbx.tot_bi_comercial_pe_prd.AGG_WEEK_ADJUST_INVENTORY`
+PARTITION BY day_id
+CLUSTER BY loc_id, prod_id
+AS
+WITH RECURSIVE
+TIM_BASE AS (
+  SELECT
+    ID_DIAANALISIS,
+    ID_SEMANACANALISIS,
+    ID_APADIAANALISIS,
+    ID_DIASEMANAANALISIS AS DIA_SEMANA_COMERCIAL,
+    MOD(SAFE_CAST(ID_SEMANACANALISIS AS INT64), 100) AS SEMANA_COMERCIAL_NUM
+  FROM `tot-bi-corp-tottusone-prd.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_LK_TIM_DIAANALISIS`
+  WHERE
+    ID_DIAANALISIS BETWEEN '2022-01-01' AND DATE_SUB(CURRENT_DATE('America/Lima'), INTERVAL 1 DAY)
+),
+
+AYER AS (
+  SELECT
+    ID_DIAANALISIS AS DIA_AYER,
+    ID_SEMANACANALISIS AS SEMANA_COMERCIAL_AYER,
+    SEMANA_COMERCIAL_NUM AS SEMANA_COMERCIAL_NUM_AYER
+  FROM TIM_BASE
+  WHERE
+    ID_DIAANALISIS = DATE_SUB(CURRENT_DATE('America/Lima'), INTERVAL 1 DAY)
+),
+
+-- Días del mes comercial en curso, desde su inicio hasta ayer.
+-- Este es el "tramo transcurrido" que se debe replicar en meses anteriores.
+DIAS_SEMANA_ACTUAL AS (
+  SELECT tb.ID_DIAANALISIS
+  FROM TIM_BASE tb
+  INNER JOIN AYER a ON tb.ID_SEMANACANALISIS = a.SEMANA_COMERCIAL_AYER
+  WHERE tb.ID_DIAANALISIS <= a.DIA_AYER
+),
+
+-- Se retrocede año a año encadenando ID_APADIAANALISIS (nivel 0 = mes
+-- actual, nivel 1 = mismo tramo pero año comercial anterior, nivel 2 =
+-- dos años atrás, etc.) hasta un tope de seguridad de 6 iteraciones.
+DIAS_COMPARABLES AS (
+  SELECT ID_DIAANALISIS, 0 AS NIVEL
+  FROM DIAS_SEMANA_ACTUAL
+
+  UNION ALL
+
+  SELECT tb.ID_APADIAANALISIS, dc.NIVEL + 1
+  FROM DIAS_COMPARABLES dc
+  INNER JOIN TIM_BASE tb ON tb.ID_DIAANALISIS = dc.ID_DIAANALISIS
+  WHERE dc.NIVEL < 4
+    AND tb.ID_APADIAANALISIS IS NOT NULL
+    AND tb.ID_APADIAANALISIS >= '2022-01-01'
+),
+
+DIAS_COMPARABLES_DISTINCT AS (
+  SELECT DISTINCT ID_DIAANALISIS
+  FROM DIAS_COMPARABLES
+),
+
+TIM AS (
+  SELECT
+    tb.ID_DIAANALISIS,
+    tb.ID_SEMANACANALISIS,
+    tb.SEMANA_COMERCIAL_NUM,
+    MAX(
+      IF(tb.ID_DIAANALISIS < CURRENT_DATE('America/Lima'), tb.ID_DIAANALISIS, NULL)
+    ) OVER (PARTITION BY tb.ID_SEMANACANALISIS) AS MAX_ID_DIAANALISIS,
+    MAX(dc.ID_DIAANALISIS) OVER (PARTITION BY tb.ID_SEMANACANALISIS) AS MAX_DIA_COMPARABLE
+  FROM TIM_BASE tb
+  LEFT JOIN DIAS_COMPARABLES_DISTINCT dc
+    ON tb.ID_DIAANALISIS = dc.ID_DIAANALISIS
+)
+
+SELECT
+  --t.MAX_ID_DIAANALISIS AS day_id,
+  CASE 
+    WHEN t.SEMANA_COMERCIAL_NUM = ay.SEMANA_COMERCIAL_NUM_AYER THEN t.MAX_DIA_COMPARABLE
+    ELSE t.MAX_ID_DIAANALISIS
+  END AS day_id,
+  a.loc_id,
+  a.prod_id,
+  SUM(a.F_BAJAS)              AS F_BAJAS,
+  SUM(a.F_F2C)                AS F_F2C,
+  SUM(a.F_MERMA_DESCONOCIDA)  AS F_MERMA_DESCONOCIDA,
+  SUM(a.F_REVAL)              AS F_REVAL,
+  SUM(a.F_UNIDADESBAJAS)      AS F_UNIDADESBAJAS,
+  SUM(a.F_UNIDAD_DESCONOCIDA) AS F_UNIDAD_DESCONOCIDA,
+  SUM(a.F_BONIF)              AS F_BONIF,
+  SUM(a.F_AJUSTEINVFISICO)    AS F_AJUSTEINVFISICO,
+  SUM(
+    CASE
+      WHEN t.SEMANA_COMERCIAL_NUM = ay.SEMANA_COMERCIAL_NUM_AYER THEN IF(dc.ID_DIAANALISIS IS NOT NULL, a.F_BAJAS, 0)
+      ELSE a.F_BAJAS
+    END
+  ) AS F_BAJAS_MTD,
+  SUM(
+    CASE
+      WHEN t.SEMANA_COMERCIAL_NUM = ay.SEMANA_COMERCIAL_NUM_AYER THEN IF(dc.ID_DIAANALISIS IS NOT NULL, a.F_F2C, 0)
+      ELSE a.F_F2C
+    END
+  ) AS F_F2C_MTD,
+  SUM(
+    CASE
+      WHEN t.SEMANA_COMERCIAL_NUM = ay.SEMANA_COMERCIAL_NUM_AYER THEN IF(dc.ID_DIAANALISIS IS NOT NULL, a.F_MERMA_DESCONOCIDA, 0)
+      ELSE a.F_MERMA_DESCONOCIDA
+    END
+  ) AS F_MERMA_DESCONOCIDA_MTD,
+  SUM(
+    CASE
+      WHEN t.SEMANA_COMERCIAL_NUM = ay.SEMANA_COMERCIAL_NUM_AYER THEN IF(dc.ID_DIAANALISIS IS NOT NULL, a.F_REVAL, 0)
+      ELSE a.F_REVAL
+    END
+  ) AS F_REVAL_MTD,
+  SUM(
+    CASE
+      WHEN t.SEMANA_COMERCIAL_NUM = ay.SEMANA_COMERCIAL_NUM_AYER THEN IF(dc.ID_DIAANALISIS IS NOT NULL, a.F_UNIDADESBAJAS, 0)
+      ELSE a.F_UNIDADESBAJAS
+    END
+  ) AS F_UNIDADESBAJAS_MTD,
+  SUM(
+    CASE
+      WHEN t.SEMANA_COMERCIAL_NUM = ay.SEMANA_COMERCIAL_NUM_AYER THEN IF(dc.ID_DIAANALISIS IS NOT NULL, a.F_UNIDAD_DESCONOCIDA, 0)
+      ELSE a.F_UNIDAD_DESCONOCIDA
+    END
+  ) AS F_UNIDAD_DESCONOCIDA_MTD,
+  SUM(
+    CASE
+      WHEN t.SEMANA_COMERCIAL_NUM = ay.SEMANA_COMERCIAL_NUM_AYER THEN IF(dc.ID_DIAANALISIS IS NOT NULL, a.F_BONIF, 0)
+      ELSE a.F_BONIF
+    END
+  ) AS F_BONIF_MTD,
+  SUM(
+    CASE
+      WHEN t.SEMANA_COMERCIAL_NUM = ay.SEMANA_COMERCIAL_NUM_AYER THEN IF(dc.ID_DIAANALISIS IS NOT NULL, a.F_AJUSTEINVFISICO, 0)
+      ELSE a.F_AJUSTEINVFISICO
+    END
+  ) AS F_AJUSTEINVFISICO_MTD
+FROM `tot-bi-corp-tottusone-prd.svw_tot_bi_corp_datalake_prd_trf_tot_bi_pe_prd_ent.svw_AGG_ADJUST_INVENTORY` a
+INNER JOIN TIM t
+  ON a.day_id = t.ID_DIAANALISIS
+CROSS JOIN AYER ay
+LEFT JOIN DIAS_COMPARABLES_DISTINCT dc
+  ON dc.ID_DIAANALISIS = t.ID_DIAANALISIS
+GROUP BY
+  day_id,
+  a.loc_id,
+  a.prod_id;
+  
+
+CREATE OR REPLACE TABLE `tot-corp-comer-sbx.tot_bi_comercial_pe_prd.AGG_MONTH_ADJUST_INVENTORY_COM`
+PARTITION BY day_id
+CLUSTER BY loc_id, prod_id
+AS
+WITH RECURSIVE
+TIM_BASE AS (
+  SELECT
+    ID_DIAANALISIS,
+    ID_MESCANALISIS,
+    ID_APADIAANALISIS,
+    ID_DIAMESCANALISIS AS DIA_MES_COMERCIAL,
+    MOD(SAFE_CAST(ID_MESCANALISIS AS INT64), 100) AS MES_COMERCIAL_NUM
+  FROM `tot-bi-corp-tottusone-prd.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_LK_TIM_DIAANALISIS`
+  WHERE
+    ID_DIAANALISIS BETWEEN '2022-01-01' AND DATE_SUB(CURRENT_DATE('America/Lima'), INTERVAL 1 DAY)
+),
+
+AYER AS (
+  SELECT
+    ID_DIAANALISIS AS DIA_AYER,
+    ID_MESCANALISIS AS MES_COMERCIAL_AYER,
+    MES_COMERCIAL_NUM AS MES_COMERCIAL_NUM_AYER
+  FROM TIM_BASE
+  WHERE
+    ID_DIAANALISIS = DATE_SUB(CURRENT_DATE('America/Lima'), INTERVAL 1 DAY)
+),
+
+-- Días del mes comercial en curso, desde su inicio hasta ayer.
+-- Este es el "tramo transcurrido" que se debe replicar en meses anteriores.
+DIAS_MES_ACTUAL AS (
+  SELECT tb.ID_DIAANALISIS
+  FROM TIM_BASE tb
+  INNER JOIN AYER a ON tb.ID_MESCANALISIS = a.MES_COMERCIAL_AYER
+  WHERE tb.ID_DIAANALISIS <= a.DIA_AYER
+),
+
+-- Se retrocede año a año encadenando ID_APADIAANALISIS (nivel 0 = mes
+-- actual, nivel 1 = mismo tramo pero año comercial anterior, nivel 2 =
+-- dos años atrás, etc.) hasta un tope de seguridad de 6 iteraciones.
+DIAS_COMPARABLES AS (
+  SELECT ID_DIAANALISIS, 0 AS NIVEL
+  FROM DIAS_MES_ACTUAL
+
+  UNION ALL
+
+  SELECT tb.ID_APADIAANALISIS, dc.NIVEL + 1
+  FROM DIAS_COMPARABLES dc
+  INNER JOIN TIM_BASE tb ON tb.ID_DIAANALISIS = dc.ID_DIAANALISIS
+  WHERE dc.NIVEL < 4
+    AND tb.ID_APADIAANALISIS IS NOT NULL
+    AND tb.ID_APADIAANALISIS >= '2022-01-01'
+),
+
+DIAS_COMPARABLES_DISTINCT AS (
+  SELECT DISTINCT ID_DIAANALISIS
+  FROM DIAS_COMPARABLES
+),
+
+TIM AS (
+  SELECT
+    tb.ID_DIAANALISIS,
+    tb.ID_MESCANALISIS,
+    tb.MES_COMERCIAL_NUM,
+    MAX(
+      IF(tb.ID_DIAANALISIS < CURRENT_DATE('America/Lima'), tb.ID_DIAANALISIS, NULL)
+    ) OVER (PARTITION BY tb.ID_MESCANALISIS) AS MAX_ID_DIAANALISIS,
+    MAX(dc.ID_DIAANALISIS) OVER (PARTITION BY tb.ID_MESCANALISIS) AS MAX_DIA_COMPARABLE
+  FROM TIM_BASE tb
+  LEFT JOIN DIAS_COMPARABLES_DISTINCT dc
+    ON tb.ID_DIAANALISIS = dc.ID_DIAANALISIS
+)
+
+SELECT
+  --t.MAX_ID_DIAANALISIS AS day_id,
+  CASE 
+    WHEN t.MES_COMERCIAL_NUM = ay.MES_COMERCIAL_NUM_AYER THEN t.MAX_DIA_COMPARABLE
+    ELSE t.MAX_ID_DIAANALISIS
+  END AS day_id,
+  a.loc_id,
+  a.prod_id,
+  SUM(a.F_BAJAS)              AS F_BAJAS,
+  SUM(a.F_F2C)                AS F_F2C,
+  SUM(a.F_MERMA_DESCONOCIDA)  AS F_MERMA_DESCONOCIDA,
+  SUM(a.F_REVAL)              AS F_REVAL,
+  SUM(a.F_UNIDADESBAJAS)      AS F_UNIDADESBAJAS,
+  SUM(a.F_UNIDAD_DESCONOCIDA) AS F_UNIDAD_DESCONOCIDA,
+  SUM(a.F_BONIF)              AS F_BONIF,
+  SUM(a.F_AJUSTEINVFISICO)    AS F_AJUSTEINVFISICO,
+  SUM(
+    CASE
+      WHEN t.MES_COMERCIAL_NUM = ay.MES_COMERCIAL_NUM_AYER THEN IF(dc.ID_DIAANALISIS IS NOT NULL, a.F_BAJAS, 0)
+      ELSE a.F_BAJAS
+    END
+  ) AS F_BAJAS_MTD,
+  SUM(
+    CASE
+      WHEN t.MES_COMERCIAL_NUM = ay.MES_COMERCIAL_NUM_AYER THEN IF(dc.ID_DIAANALISIS IS NOT NULL, a.F_F2C, 0)
+      ELSE a.F_F2C
+    END
+  ) AS F_F2C_MTD,
+  SUM(
+    CASE
+      WHEN t.MES_COMERCIAL_NUM = ay.MES_COMERCIAL_NUM_AYER THEN IF(dc.ID_DIAANALISIS IS NOT NULL, a.F_MERMA_DESCONOCIDA, 0)
+      ELSE a.F_MERMA_DESCONOCIDA
+    END
+  ) AS F_MERMA_DESCONOCIDA_MTD,
+  SUM(
+    CASE
+      WHEN t.MES_COMERCIAL_NUM = ay.MES_COMERCIAL_NUM_AYER THEN IF(dc.ID_DIAANALISIS IS NOT NULL, a.F_REVAL, 0)
+      ELSE a.F_REVAL
+    END
+  ) AS F_REVAL_MTD,
+  SUM(
+    CASE
+      WHEN t.MES_COMERCIAL_NUM = ay.MES_COMERCIAL_NUM_AYER THEN IF(dc.ID_DIAANALISIS IS NOT NULL, a.F_UNIDADESBAJAS, 0)
+      ELSE a.F_UNIDADESBAJAS
+    END
+  ) AS F_UNIDADESBAJAS_MTD,
+  SUM(
+    CASE
+      WHEN t.MES_COMERCIAL_NUM = ay.MES_COMERCIAL_NUM_AYER THEN IF(dc.ID_DIAANALISIS IS NOT NULL, a.F_UNIDAD_DESCONOCIDA, 0)
+      ELSE a.F_UNIDAD_DESCONOCIDA
+    END
+  ) AS F_UNIDAD_DESCONOCIDA_MTD,
+  SUM(
+    CASE
+      WHEN t.MES_COMERCIAL_NUM = ay.MES_COMERCIAL_NUM_AYER THEN IF(dc.ID_DIAANALISIS IS NOT NULL, a.F_BONIF, 0)
+      ELSE a.F_BONIF
+    END
+  ) AS F_BONIF_MTD,
+  SUM(
+    CASE
+      WHEN t.MES_COMERCIAL_NUM = ay.MES_COMERCIAL_NUM_AYER THEN IF(dc.ID_DIAANALISIS IS NOT NULL, a.F_AJUSTEINVFISICO, 0)
+      ELSE a.F_AJUSTEINVFISICO
+    END
+  ) AS F_AJUSTEINVFISICO_MTD
+FROM `tot-bi-corp-tottusone-prd.svw_tot_bi_corp_datalake_prd_trf_tot_bi_pe_prd_ent.svw_AGG_ADJUST_INVENTORY` a
+INNER JOIN TIM t
+  ON a.day_id = t.ID_DIAANALISIS
+CROSS JOIN AYER ay
+LEFT JOIN DIAS_COMPARABLES_DISTINCT dc
+  ON dc.ID_DIAANALISIS = t.ID_DIAANALISIS
+GROUP BY
+  day_id,
+  a.loc_id,
+  a.prod_id;
+
+  
+CREATE OR REPLACE TABLE `tot-corp-comer-sbx.tot_bi_comercial_pe_prd.AGG_MONTH_ADJUST_INVENTORY`
+PARTITION BY day_id
+CLUSTER BY loc_id, prod_id
+AS
+WITH TIM_MAP AS (
+  -- Solo el mapeo día -> semana (tabla chica, sin ventana)
+  SELECT
+    ID_DIAANALISIS,
+    ID_MESGANALISIS,
+	  EXTRACT(MONTH FROM ID_DIAANALISIS) AS MES_NUM,
+    EXTRACT(DAY FROM ID_DIAANALISIS) AS DIA_NUM
+  FROM `tot-bi-corp-tottusone-prd.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_LK_TIM_DIAANALISIS`
+  WHERE
+    ID_DIAANALISIS BETWEEN '2022-01-01' AND DATE_SUB(CURRENT_DATE('America/Lima'), INTERVAL 1 DAY)
+),
+
+TIM_MAX AS (
+  -- Día máximo YA CERRADO por semana, calculado con GROUP BY en vez de window function
+  SELECT
+    ID_MESGANALISIS,
+    MAX(ID_DIAANALISIS) AS MAX_FIN_MES,
+    MAX(IF(DIA_NUM <= EXTRACT(DAY FROM DATE_SUB(CURRENT_DATE('America/Lima'), INTERVAL 1 DAY)), ID_DIAANALISIS, NULL)) AS MAX_DIA_COMPARABLE
+  FROM TIM_MAP
+  GROUP BY ID_MESGANALISIS
+),
+
+TIM AS (
+  -- Mapeo final día -> día_máximo_de_su_semana (join chico x chico, no contra el fact)
+  SELECT
+    tm.ID_DIAANALISIS,
+    CASE 
+      WHEN tm.MES_NUM = EXTRACT(MONTH FROM DATE_SUB(CURRENT_DATE('America/Lima'), INTERVAL 1 DAY)) THEN tmax.MAX_DIA_COMPARABLE
+      ELSE tmax.MAX_FIN_MES
+    END AS MAX_ID_DIAANALISIS
+  FROM TIM_MAP tm
+  INNER JOIN TIM_MAX tmax
+    USING (ID_MESGANALISIS)
+)
+
+SELECT
+  t.MAX_ID_DIAANALISIS AS day_id,
+  a.loc_id,
+  a.prod_id,
+  SUM(a.F_BAJAS)              AS F_BAJAS,
+  SUM(a.F_F2C)                AS F_F2C,
+  SUM(a.F_MERMA_DESCONOCIDA)  AS F_MERMA_DESCONOCIDA,
+  SUM(a.F_REVAL)              AS F_REVAL,
+  SUM(a.F_UNIDADESBAJAS)      AS F_UNIDADESBAJAS,
+  SUM(a.F_UNIDAD_DESCONOCIDA) AS F_UNIDAD_DESCONOCIDA,
+  SUM(a.F_BONIF)              AS F_BONIF,
+  SUM(a.F_AJUSTEINVFISICO)    AS F_AJUSTEINVFISICO,
+
+  SUM(
+    CASE 
+      -- Si es el mismo mes del calendario (actual o años pasados) -> aplica filtro MTD
+      WHEN EXTRACT(MONTH FROM a.day_id) = EXTRACT(MONTH FROM DATE_SUB(CURRENT_DATE('America/Lima'), INTERVAL 1 DAY)) 
+           AND EXTRACT(DAY FROM a.day_id) <= EXTRACT(DAY FROM DATE_SUB(CURRENT_DATE('America/Lima'), INTERVAL 1 DAY)) THEN a.F_BAJAS
+      -- Si es cualquier otro mes del año -> toma el mes completo
+      WHEN EXTRACT(MONTH FROM a.day_id) != EXTRACT(MONTH FROM DATE_SUB(CURRENT_DATE('America/Lima'), INTERVAL 1 DAY)) THEN a.F_BAJAS
+      ELSE 0
+    END
+  ) AS F_BAJAS_MTD,
+  SUM(
+    CASE 
+      -- Si es el mismo mes del calendario (actual o años pasados) -> aplica filtro MTD
+      WHEN EXTRACT(MONTH FROM a.day_id) = EXTRACT(MONTH FROM DATE_SUB(CURRENT_DATE('America/Lima'), INTERVAL 1 DAY)) 
+           AND EXTRACT(DAY FROM a.day_id) <= EXTRACT(DAY FROM DATE_SUB(CURRENT_DATE('America/Lima'), INTERVAL 1 DAY)) THEN a.F_F2C
+      -- Si es cualquier otro mes del año -> toma el mes completo
+      WHEN EXTRACT(MONTH FROM a.day_id) != EXTRACT(MONTH FROM DATE_SUB(CURRENT_DATE('America/Lima'), INTERVAL 1 DAY)) THEN a.F_F2C
+      ELSE 0
+    END
+  ) AS F_F2C_MTD,
+  SUM(
+    CASE 
+      -- Si es el mismo mes del calendario (actual o años pasados) -> aplica filtro MTD
+      WHEN EXTRACT(MONTH FROM a.day_id) = EXTRACT(MONTH FROM DATE_SUB(CURRENT_DATE('America/Lima'), INTERVAL 1 DAY)) 
+           AND EXTRACT(DAY FROM a.day_id) <= EXTRACT(DAY FROM DATE_SUB(CURRENT_DATE('America/Lima'), INTERVAL 1 DAY)) THEN a.F_MERMA_DESCONOCIDA
+      -- Si es cualquier otro mes del año -> toma el mes completo
+      WHEN EXTRACT(MONTH FROM a.day_id) != EXTRACT(MONTH FROM DATE_SUB(CURRENT_DATE('America/Lima'), INTERVAL 1 DAY)) THEN a.F_MERMA_DESCONOCIDA
+      ELSE 0
+    END
+  ) AS F_MERMA_DESCONOCIDA_MTD,
+  SUM(
+    CASE 
+      -- Si es el mismo mes del calendario (actual o años pasados) -> aplica filtro MTD
+      WHEN EXTRACT(MONTH FROM a.day_id) = EXTRACT(MONTH FROM DATE_SUB(CURRENT_DATE('America/Lima'), INTERVAL 1 DAY)) 
+           AND EXTRACT(DAY FROM a.day_id) <= EXTRACT(DAY FROM DATE_SUB(CURRENT_DATE('America/Lima'), INTERVAL 1 DAY)) THEN a.F_REVAL
+      -- Si es cualquier otro mes del año -> toma el mes completo
+      WHEN EXTRACT(MONTH FROM a.day_id) != EXTRACT(MONTH FROM DATE_SUB(CURRENT_DATE('America/Lima'), INTERVAL 1 DAY)) THEN a.F_REVAL
+      ELSE 0
+    END
+  ) AS F_REVAL_MTD,
+  SUM(
+    CASE 
+      -- Si es el mismo mes del calendario (actual o años pasados) -> aplica filtro MTD
+      WHEN EXTRACT(MONTH FROM a.day_id) = EXTRACT(MONTH FROM DATE_SUB(CURRENT_DATE('America/Lima'), INTERVAL 1 DAY)) 
+           AND EXTRACT(DAY FROM a.day_id) <= EXTRACT(DAY FROM DATE_SUB(CURRENT_DATE('America/Lima'), INTERVAL 1 DAY)) THEN a.F_UNIDADESBAJAS
+      -- Si es cualquier otro mes del año -> toma el mes completo
+      WHEN EXTRACT(MONTH FROM a.day_id) != EXTRACT(MONTH FROM DATE_SUB(CURRENT_DATE('America/Lima'), INTERVAL 1 DAY)) THEN a.F_UNIDADESBAJAS
+      ELSE 0
+    END
+  ) AS F_UNIDADESBAJAS_MTD,
+  SUM(
+    CASE 
+      -- Si es el mismo mes del calendario (actual o años pasados) -> aplica filtro MTD
+      WHEN EXTRACT(MONTH FROM a.day_id) = EXTRACT(MONTH FROM DATE_SUB(CURRENT_DATE('America/Lima'), INTERVAL 1 DAY)) 
+           AND EXTRACT(DAY FROM a.day_id) <= EXTRACT(DAY FROM DATE_SUB(CURRENT_DATE('America/Lima'), INTERVAL 1 DAY)) THEN a.F_UNIDAD_DESCONOCIDA
+      -- Si es cualquier otro mes del año -> toma el mes completo
+      WHEN EXTRACT(MONTH FROM a.day_id) != EXTRACT(MONTH FROM DATE_SUB(CURRENT_DATE('America/Lima'), INTERVAL 1 DAY)) THEN a.F_UNIDAD_DESCONOCIDA
+      ELSE 0
+    END
+  ) AS F_UNIDAD_DESCONOCIDA_MTD,
+  SUM(
+    CASE 
+      -- Si es el mismo mes del calendario (actual o años pasados) -> aplica filtro MTD
+      WHEN EXTRACT(MONTH FROM a.day_id) = EXTRACT(MONTH FROM DATE_SUB(CURRENT_DATE('America/Lima'), INTERVAL 1 DAY)) 
+           AND EXTRACT(DAY FROM a.day_id) <= EXTRACT(DAY FROM DATE_SUB(CURRENT_DATE('America/Lima'), INTERVAL 1 DAY)) THEN a.F_BONIF
+      -- Si es cualquier otro mes del año -> toma el mes completo
+      WHEN EXTRACT(MONTH FROM a.day_id) != EXTRACT(MONTH FROM DATE_SUB(CURRENT_DATE('America/Lima'), INTERVAL 1 DAY)) THEN a.F_BONIF
+      ELSE 0
+    END
+  ) AS F_BONIF_MTD,
+  SUM(
+    CASE 
+      -- Si es el mismo mes del calendario (actual o años pasados) -> aplica filtro MTD
+      WHEN EXTRACT(MONTH FROM a.day_id) = EXTRACT(MONTH FROM DATE_SUB(CURRENT_DATE('America/Lima'), INTERVAL 1 DAY)) 
+           AND EXTRACT(DAY FROM a.day_id) <= EXTRACT(DAY FROM DATE_SUB(CURRENT_DATE('America/Lima'), INTERVAL 1 DAY)) THEN a.F_AJUSTEINVFISICO
+      -- Si es cualquier otro mes del año -> toma el mes completo
+      WHEN EXTRACT(MONTH FROM a.day_id) != EXTRACT(MONTH FROM DATE_SUB(CURRENT_DATE('America/Lima'), INTERVAL 1 DAY)) THEN a.F_AJUSTEINVFISICO
+      ELSE 0
+    END
+  ) AS F_AJUSTEINVFISICO_MTD
+FROM `tot-bi-corp-tottusone-prd.svw_tot_bi_corp_datalake_prd_trf_tot_bi_pe_prd_ent.svw_AGG_ADJUST_INVENTORY` a
+INNER JOIN TIM t
+  ON a.day_id = t.ID_DIAANALISIS
+GROUP BY
+  t.MAX_ID_DIAANALISIS,
+  a.loc_id,
+  a.prod_id;

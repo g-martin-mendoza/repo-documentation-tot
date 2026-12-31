@@ -1,0 +1,531 @@
+
+# NFOOD | J03 - J07
+
+BEGIN
+
+EXPORT DATA OPTIONS(
+    uri = 'gs://btot-pe-prd-dispoinformacion-archivosnegocio/COMERCIAL/PLANNER_CATMAN/PERU/rpt_pe_catman_j03_j04_j06_j07_*.csv',
+    format = 'CSV',
+    overwrite = true,
+    header = true,
+    field_delimiter = ';'
+) AS 
+
+
+SELECT 
+  DESC_1,
+  ORDEN_SUB_CLUSTER,
+  CLUSTER_8,
+  CLUSTER_9,
+  b.COD_LOCALFISICO,
+  b.DESC_LOCALFISICO,
+  c.COD_EAN,
+  c.COD_SKU,
+  c.DESC_SKU,
+  c.DESC_MARCA,
+  c.DESC_ESTADO,
+  CONCAT(c.COD_DIVISION, ' - ', c.DESC_DIVISION) AS DIVISION,
+  CONCAT(c.COD_DEPARTAMENTO, ' - ', c.DESC_DEPARTAMENTO) AS DEPARTAMENTO,
+  CONCAT(c.COD_SUBDEPARTAMENTO, ' - ', c.DESC_SUBDEPARTAMENTO) AS SUBDEPARTAMENTO,
+  CONCAT(c.COD_CLASE, ' - ', c.DESC_CLASE) AS CLASE,
+  CONCAT(c.COD_SUBCLASE, ' - ', c.DESC_SUBCLASE) AS SUBCLASE,
+  MIN_PRES_STOCK,
+  TOP90,
+  STATUS_2,
+  c.F_CANT AS CASEPACK_CANTIDAD,
+  c.UNIDADMEDIDA,
+  DSG_VSD_FDS_12S,
+  LINEAR,
+  CAPACITY,
+  CAPACITY_UNRESTRICTED,
+  DFACINGS,
+  HFACINGS,
+  VFACINGS,
+  FLAG_CAPACITY,
+  OH,
+  INDICE_SURTIDO,
+  INDICE_SURTIDO_2 AS INDICE_SURTIDO_PMM,
+  UNIDADESVENTA_FDS_12S,
+  MONTOVENTASI_FDS_12S,
+  UNIDADESVENTA_6M,
+  MONTOVENTASI_6M,
+  UNIDADESVENTAPPG_6M,
+  MONTOVENTASIPPG_6M
+FROM `tot-bi-corp-tottusone-prd.tot_bi_planifcomercial_pe_vw.VW_TOT_BI_PE_CATMAN_REPORTE_LOOKER` a
+JOIN `tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_LK_ORG_LOCALFISICO` b
+  ON a.loc_id = b.ID_LOCALFISICO
+JOIN `tot-bi-corp-tottusone-prd.svw_tot_bi_corp_datalake_prd_trf_tot_bi_pe_prd_ent.LK_ATR_PRODUCTO` c 
+  ON a.prod_id = c.ID_SKU
+WHERE c.COD_DIVISION IN ('J03', 'J04', 'J06', 'J07')
+AND ORDEN_SUB_CLUSTER NOT IN ('40.TIENDA GRIS', '39.E-COMMERCE', '30.PICKING', '41.NO CONSIDERAR')
+AND c.DESC_ESTADO IN ('Activo', 'Inactivo', 'Descontinuado', 'Obsoleto')
+AND ORDEN_SUB_CLUSTER IS NOT NULL
+LIMIT 999999999999;  
+
+END;
+
+# NFOOD | J09
+
+BEGIN
+
+EXPORT DATA OPTIONS(
+    uri = 'gs://btot-pe-prd-dispoinformacion-archivosnegocio/COMERCIAL/PLANNER_CATMAN/PERU/rpt_pe_catman_j09_*.csv',
+    format = 'CSV',
+    overwrite = true,
+    header = true,
+    field_delimiter = ';'
+) AS 
+
+
+SELECT 
+  DESC_1,
+  ORDEN_SUB_CLUSTER,
+  CLUSTER_8,
+  CLUSTER_9,
+  b.COD_LOCALFISICO,
+  b.DESC_LOCALFISICO,
+  c.COD_EAN,
+  c.COD_SKU,
+  c.DESC_SKU,
+  c.DESC_MARCA,
+  c.DESC_ESTADO,
+  CONCAT(c.COD_DIVISION, ' - ', c.DESC_DIVISION) AS DIVISION,
+  CONCAT(c.COD_DEPARTAMENTO, ' - ', c.DESC_DEPARTAMENTO) AS DEPARTAMENTO,
+  CONCAT(c.COD_SUBDEPARTAMENTO, ' - ', c.DESC_SUBDEPARTAMENTO) AS SUBDEPARTAMENTO,
+  CONCAT(c.COD_CLASE, ' - ', c.DESC_CLASE) AS CLASE,
+  CONCAT(c.COD_SUBCLASE, ' - ', c.DESC_SUBCLASE) AS SUBCLASE,
+  MIN_PRES_STOCK,
+  TOP90,
+  STATUS_2,
+  c.F_CANT AS CASEPACK_CANTIDAD,
+  c.UNIDADMEDIDA,
+  DSG_VSD_FDS_12S,
+  LINEAR,
+  CAPACITY,
+  CAPACITY_UNRESTRICTED,
+  DFACINGS,
+  HFACINGS,
+  VFACINGS,
+  FLAG_CAPACITY,
+  OH,
+  INDICE_SURTIDO,
+  INDICE_SURTIDO_2 AS INDICE_SURTIDO_PMM,
+  UNIDADESVENTA_FDS_12S,
+  MONTOVENTASI_FDS_12S,
+  UNIDADESVENTA_6M,
+  MONTOVENTASI_6M,
+  UNIDADESVENTAPPG_6M,
+  MONTOVENTASIPPG_6M
+FROM `tot-bi-corp-tottusone-prd.tot_bi_planifcomercial_pe_vw.VW_TOT_BI_PE_CATMAN_REPORTE_LOOKER` a
+JOIN `tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_LK_ORG_LOCALFISICO` b
+  ON a.loc_id = b.ID_LOCALFISICO
+JOIN `tot-bi-corp-tottusone-prd.svw_tot_bi_corp_datalake_prd_trf_tot_bi_pe_prd_ent.LK_ATR_PRODUCTO` c 
+  ON a.prod_id = c.ID_SKU
+WHERE c.COD_DIVISION IN ('J09')
+AND ORDEN_SUB_CLUSTER NOT IN ('40.TIENDA GRIS', '39.E-COMMERCE', '30.PICKING', '41.NO CONSIDERAR')
+AND c.DESC_ESTADO IN ('Activo', 'Inactivo', 'Descontinuado', 'Obsoleto')
+AND ORDEN_SUB_CLUSTER IS NOT NULL
+LIMIT 999999999999;  
+
+END;
+
+# NFOOD | J10
+
+BEGIN
+
+EXPORT DATA OPTIONS(
+    uri = 'gs://btot-pe-prd-dispoinformacion-archivosnegocio/COMERCIAL/PLANNER_CATMAN/PERU/rpt_pe_catman_j10_*.csv',
+    format = 'CSV',
+    overwrite = true,
+    header = true,
+    field_delimiter = ';'
+) AS 
+
+
+
+SELECT 
+  DESC_1,
+  ORDEN_SUB_CLUSTER,
+  CLUSTER_8,
+  CLUSTER_9,
+  b.COD_LOCALFISICO,
+  b.DESC_LOCALFISICO,
+  c.COD_EAN,
+  c.COD_SKU,
+  c.DESC_SKU,
+  c.DESC_MARCA,
+  c.DESC_ESTADO,
+  CONCAT(c.COD_DIVISION, ' - ', c.DESC_DIVISION) AS DIVISION,
+  CONCAT(c.COD_DEPARTAMENTO, ' - ', c.DESC_DEPARTAMENTO) AS DEPARTAMENTO,
+  CONCAT(c.COD_SUBDEPARTAMENTO, ' - ', c.DESC_SUBDEPARTAMENTO) AS SUBDEPARTAMENTO,
+  CONCAT(c.COD_CLASE, ' - ', c.DESC_CLASE) AS CLASE,
+  CONCAT(c.COD_SUBCLASE, ' - ', c.DESC_SUBCLASE) AS SUBCLASE,
+  MIN_PRES_STOCK,
+  TOP90,
+  STATUS_2,
+  c.F_CANT AS CASEPACK_CANTIDAD,
+  c.UNIDADMEDIDA,
+  DSG_VSD_FDS_12S,
+  LINEAR,
+  CAPACITY,
+  CAPACITY_UNRESTRICTED,
+  DFACINGS,
+  HFACINGS,
+  VFACINGS,
+  FLAG_CAPACITY,
+  OH,
+  INDICE_SURTIDO,
+  INDICE_SURTIDO_2 AS INDICE_SURTIDO_PMM,
+  UNIDADESVENTA_FDS_12S,
+  MONTOVENTASI_FDS_12S,
+  UNIDADESVENTA_6M,
+  MONTOVENTASI_6M,
+  UNIDADESVENTAPPG_6M,
+  MONTOVENTASIPPG_6M
+FROM `tot-bi-corp-tottusone-prd.tot_bi_planifcomercial_pe_vw.VW_TOT_BI_PE_CATMAN_REPORTE_LOOKER` a
+JOIN `tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_LK_ORG_LOCALFISICO` b
+  ON a.loc_id = b.ID_LOCALFISICO
+JOIN `tot-bi-corp-tottusone-prd.svw_tot_bi_corp_datalake_prd_trf_tot_bi_pe_prd_ent.LK_ATR_PRODUCTO` c 
+  ON a.prod_id = c.ID_SKU
+WHERE c.COD_DIVISION IN ('J10')
+AND ORDEN_SUB_CLUSTER NOT IN ('40.TIENDA GRIS', '39.E-COMMERCE', '30.PICKING', '41.NO CONSIDERAR')
+AND c.DESC_ESTADO IN ('Activo', 'Inactivo', 'Descontinuado', 'Obsoleto')
+AND c.COD_DEPARTAMENTO NOT IN ('J1006', 'J1007')
+AND ORDEN_SUB_CLUSTER IS NOT NULL
+LIMIT 999999999999;  
+
+END;
+
+
+# NFOOD | J11
+
+BEGIN
+
+EXPORT DATA OPTIONS(
+    uri = 'gs://btot-pe-prd-dispoinformacion-archivosnegocio/COMERCIAL/PLANNER_CATMAN/PERU/rpt_pe_catman_j11_*.csv',
+    format = 'CSV',
+    overwrite = true,
+    header = true,
+    field_delimiter = ';'
+) AS 
+
+
+SELECT 
+  DESC_1,
+  ORDEN_SUB_CLUSTER,
+  CLUSTER_8,
+  CLUSTER_9,
+  b.COD_LOCALFISICO,
+  b.DESC_LOCALFISICO,
+  c.COD_EAN,
+  c.COD_SKU,
+  c.DESC_SKU,
+  c.DESC_MARCA,
+  c.DESC_ESTADO,
+  CONCAT(c.COD_DIVISION, ' - ', c.DESC_DIVISION) AS DIVISION,
+  CONCAT(c.COD_DEPARTAMENTO, ' - ', c.DESC_DEPARTAMENTO) AS DEPARTAMENTO,
+  CONCAT(c.COD_SUBDEPARTAMENTO, ' - ', c.DESC_SUBDEPARTAMENTO) AS SUBDEPARTAMENTO,
+  CONCAT(c.COD_CLASE, ' - ', c.DESC_CLASE) AS CLASE,
+  CONCAT(c.COD_SUBCLASE, ' - ', c.DESC_SUBCLASE) AS SUBCLASE,
+  MIN_PRES_STOCK,
+  TOP90,
+  STATUS_2,
+  c.F_CANT AS CASEPACK_CANTIDAD,
+  c.UNIDADMEDIDA,
+  DSG_VSD_FDS_12S,
+  LINEAR,
+  CAPACITY,
+  CAPACITY_UNRESTRICTED,
+  DFACINGS,
+  HFACINGS,
+  VFACINGS,
+  FLAG_CAPACITY,
+  OH,
+  INDICE_SURTIDO,
+  INDICE_SURTIDO_2 AS INDICE_SURTIDO_PMM,
+  UNIDADESVENTA_FDS_12S,
+  MONTOVENTASI_FDS_12S,
+  UNIDADESVENTA_6M,
+  MONTOVENTASI_6M,
+  UNIDADESVENTAPPG_6M,
+  MONTOVENTASIPPG_6M
+FROM `tot-bi-corp-tottusone-prd.tot_bi_planifcomercial_pe_vw.VW_TOT_BI_PE_CATMAN_REPORTE_LOOKER` a
+JOIN `tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_LK_ORG_LOCALFISICO` b
+  ON a.loc_id = b.ID_LOCALFISICO
+JOIN `tot-bi-corp-tottusone-prd.svw_tot_bi_corp_datalake_prd_trf_tot_bi_pe_prd_ent.LK_ATR_PRODUCTO` c 
+  ON a.prod_id = c.ID_SKU
+WHERE c.COD_DIVISION IN ('J11')
+AND ORDEN_SUB_CLUSTER NOT IN ('40.TIENDA GRIS', '39.E-COMMERCE', '30.PICKING', '41.NO CONSIDERAR')
+AND c.DESC_ESTADO IN ('Activo', 'Inactivo', 'Descontinuado', 'Obsoleto')
+AND ORDEN_SUB_CLUSTER IS NOT NULL
+LIMIT 999999999999;  
+
+END;
+
+
+
+# FOOD | J01
+
+BEGIN
+
+EXPORT DATA OPTIONS(
+    uri = 'gs://btot-pe-prd-dispoinformacion-archivosnegocio/COMERCIAL/PLANNER_CATMAN/PERU/rpt_pe_catman_j01_*.csv',
+    format = 'CSV',
+    overwrite = true,
+    header = true,
+    field_delimiter = ';'
+) AS 
+
+
+SELECT 
+  DESC_1,
+  ORDEN_SUB_CLUSTER,
+  CLUSTER_8,
+  CLUSTER_9,
+  b.COD_LOCALFISICO,
+  b.DESC_LOCALFISICO,
+  c.COD_EAN,
+  c.COD_SKU,
+  c.DESC_SKU,
+  c.DESC_MARCA,
+  c.DESC_ESTADO,
+  CONCAT(c.COD_DIVISION, ' - ', c.DESC_DIVISION) AS DIVISION,
+  CONCAT(c.COD_DEPARTAMENTO, ' - ', c.DESC_DEPARTAMENTO) AS DEPARTAMENTO,
+  CONCAT(c.COD_SUBDEPARTAMENTO, ' - ', c.DESC_SUBDEPARTAMENTO) AS SUBDEPARTAMENTO,
+  CONCAT(c.COD_CLASE, ' - ', c.DESC_CLASE) AS CLASE,
+  CONCAT(c.COD_SUBCLASE, ' - ', c.DESC_SUBCLASE) AS SUBCLASE,
+  MIN_PRES_STOCK,
+  TOP90,
+  STATUS_2,
+  c.F_CANT AS CASEPACK_CANTIDAD,
+  c.UNIDADMEDIDA,
+  DSG_VSD_FDS_12S,
+  LINEAR,
+  CAPACITY,
+  CAPACITY_UNRESTRICTED,
+  DFACINGS,
+  HFACINGS,
+  VFACINGS,
+  FLAG_CAPACITY,
+  OH,
+  INDICE_SURTIDO,
+  INDICE_SURTIDO_2 AS INDICE_SURTIDO_PMM,
+  UNIDADESVENTA_FDS_12S,
+  MONTOVENTASI_FDS_12S,
+  UNIDADESVENTA_6M,
+  MONTOVENTASI_6M,
+  UNIDADESVENTAPPG_6M,
+  MONTOVENTASIPPG_6M
+FROM `tot-bi-corp-tottusone-prd.tot_bi_planifcomercial_pe_vw.VW_TOT_BI_PE_CATMAN_REPORTE_LOOKER` a
+JOIN `tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_LK_ORG_LOCALFISICO` b
+  ON a.loc_id = b.ID_LOCALFISICO
+JOIN `tot-bi-corp-tottusone-prd.svw_tot_bi_corp_datalake_prd_trf_tot_bi_pe_prd_ent.LK_ATR_PRODUCTO` c 
+  ON a.prod_id = c.ID_SKU
+WHERE c.COD_DIVISION IN ('J01')
+AND ORDEN_SUB_CLUSTER NOT IN ('40.TIENDA GRIS', '39.E-COMMERCE', '30.PICKING', '41.NO CONSIDERAR')
+AND c.DESC_ESTADO IN ('Activo', 'Inactivo', 'Descontinuado')
+AND ORDEN_SUB_CLUSTER IS NOT NULL
+LIMIT 999999999999;  
+
+END;
+
+
+
+# FOOD | J02, J05
+
+BEGIN
+
+EXPORT DATA OPTIONS(
+    uri = 'gs://btot-pe-prd-dispoinformacion-archivosnegocio/COMERCIAL/PLANNER_CATMAN/PERU/rpt_pe_catman_j02_j05*.csv',
+    format = 'CSV',
+    overwrite = true,
+    header = true,
+    field_delimiter = ';'
+) AS 
+
+
+SELECT 
+  DESC_1,
+  ORDEN_SUB_CLUSTER,
+  CLUSTER_8,
+  CLUSTER_9,
+  b.COD_LOCALFISICO,
+  b.DESC_LOCALFISICO,
+  c.COD_EAN,
+  c.COD_SKU,
+  c.DESC_SKU,
+  c.DESC_MARCA,
+  c.DESC_ESTADO,
+  CONCAT(c.COD_DIVISION, ' - ', c.DESC_DIVISION) AS DIVISION,
+  CONCAT(c.COD_DEPARTAMENTO, ' - ', c.DESC_DEPARTAMENTO) AS DEPARTAMENTO,
+  CONCAT(c.COD_SUBDEPARTAMENTO, ' - ', c.DESC_SUBDEPARTAMENTO) AS SUBDEPARTAMENTO,
+  CONCAT(c.COD_CLASE, ' - ', c.DESC_CLASE) AS CLASE,
+  CONCAT(c.COD_SUBCLASE, ' - ', c.DESC_SUBCLASE) AS SUBCLASE,
+  MIN_PRES_STOCK,
+  TOP90,
+  STATUS_2,
+  c.F_CANT AS CASEPACK_CANTIDAD,
+  c.UNIDADMEDIDA,
+  DSG_VSD_FDS_12S,
+  LINEAR,
+  CAPACITY,
+  CAPACITY_UNRESTRICTED,
+  DFACINGS,
+  HFACINGS,
+  VFACINGS,
+  FLAG_CAPACITY,
+  OH,
+  INDICE_SURTIDO,
+  INDICE_SURTIDO_2 AS INDICE_SURTIDO_PMM,
+  UNIDADESVENTA_FDS_12S,
+  MONTOVENTASI_FDS_12S,
+  UNIDADESVENTA_6M,
+  MONTOVENTASI_6M,
+  UNIDADESVENTAPPG_6M,
+  MONTOVENTASIPPG_6M
+FROM `tot-bi-corp-tottusone-prd.tot_bi_planifcomercial_pe_vw.VW_TOT_BI_PE_CATMAN_REPORTE_LOOKER` a
+JOIN `tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_pe_prd.svw_LK_ORG_LOCALFISICO` b
+  ON a.loc_id = b.ID_LOCALFISICO
+JOIN `tot-bi-corp-tottusone-prd.svw_tot_bi_corp_datalake_prd_trf_tot_bi_pe_prd_ent.LK_ATR_PRODUCTO` c 
+  ON a.prod_id = c.ID_SKU
+WHERE c.COD_DIVISION IN ('J02', 'J05')
+AND ORDEN_SUB_CLUSTER NOT IN ('40.TIENDA GRIS', '39.E-COMMERCE', '30.PICKING', '41.NO CONSIDERAR')
+AND c.DESC_ESTADO IN ('Activo', 'Inactivo', 'Descontinuado')
+AND ORDEN_SUB_CLUSTER IS NOT NULL
+LIMIT 999999999999;  
+
+END;
+
+
+
+
+# FOOD CL | J02, J05
+
+BEGIN
+
+EXPORT DATA OPTIONS(
+    uri = 'gs://btot-pe-prd-dispoinformacion-archivosnegocio/COMERCIAL/PLANNER_CATMAN/CHILE/rpt_cl_catman_j02_j05_*.csv',
+    format = 'CSV',
+    overwrite = true,
+    header = true,
+    field_delimiter = ';'
+) AS 
+
+
+SELECT 
+  DESC_1,
+  ORDEN_SUB_CLUSTER,
+  CLUSTER_8,
+  CLUSTER_9,
+  b.COD_LOCALFISICO,
+  b.DESC_LOCALFISICO,
+  c.COD_EAN,
+  c.COD_SKU,
+  c.DESC_SKU,
+  c.DESC_MARCA,
+  c.DESC_ESTADO,
+  CONCAT(c.COD_DIVISION, ' - ', c.DESC_DIVISION) AS DIVISION,
+  CONCAT(c.COD_DEPARTAMENTO, ' - ', c.DESC_DEPARTAMENTO) AS DEPARTAMENTO,
+  CONCAT(c.COD_SUBDEPARTAMENTO, ' - ', c.DESC_SUBDEPARTAMENTO) AS SUBDEPARTAMENTO,
+  CONCAT(c.COD_CLASE, ' - ', c.DESC_CLASE) AS CLASE,
+  CONCAT(c.COD_SUBCLASE, ' - ', c.DESC_SUBCLASE) AS SUBCLASE,
+  MIN_PRES_STOCK,
+  TOP90,
+  STATUS_2,
+  c.F_CANT AS CASEPACK_CANTIDAD,
+  c.UNIDADMEDIDA,
+  DSG_VSD_FDS_12S,
+  LINEAR,
+  CAPACITY,
+  CAPACITY_UNRESTRICTED,
+  DFACINGS,
+  HFACINGS,
+  VFACINGS,
+  FLAG_CAPACITY,
+  OH,
+  INDICE_SURTIDO,
+  INDICE_SURTIDO_2 AS INDICE_SURTIDO_PMM,
+  UNIDADESVENTA_FDS_12S,
+  MONTOVENTASI_FDS_12S,
+  UNIDADESVENTA_6M,
+  MONTOVENTASI_6M,
+  UNIDADESVENTAPPG_6M,
+  MONTOVENTASIPPG_6M
+FROM `tot-bi-corp-tottusone-prd.tot_bi_planifcomercial_cl_vw.VW_REPORT_TOT_BI_CL_CATMAN`a
+JOIN `tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_cl_prd.svw_LK_ORG_LOCALFISICO` b
+  ON a.loc_id = b.ID_LOCALFISICO
+JOIN `tot-bi-corp-tottusone-prd.svw_tot_bi_corp_datalake_prd_trf_tot_bi_cl_prd_ent.LK_ATR_PRODUCTO` c 
+  ON a.prod_id = c.ID_SKU
+WHERE c.COD_DIVISION IN ('J02', 'J05')
+AND ORDEN_SUB_CLUSTER NOT IN ('19.NO CONSIDERAR')
+AND c.DESC_ESTADO IN ('Activo', 'Inactivo', 'Descontinuado')
+AND ORDEN_SUB_CLUSTER IS NOT NULL
+LIMIT 999999999999;  
+
+END;
+
+
+# FOOD CL | J01, J02, J05
+
+BEGIN
+
+EXPORT DATA OPTIONS(
+    uri = 'gs://btot-pe-prd-dispoinformacion-archivosnegocio/COMERCIAL/PLANNER_CATMAN/CHILE/rpt_cl_catman_j01_*.csv',
+    format = 'CSV',
+    overwrite = true,
+    header = true,
+    field_delimiter = ';'
+) AS 
+
+
+SELECT 
+  DESC_1,
+  ORDEN_SUB_CLUSTER,
+  CLUSTER_8,
+  CLUSTER_9,
+  b.COD_LOCALFISICO,
+  b.DESC_LOCALFISICO,
+  c.COD_EAN,
+  c.COD_SKU,
+  c.DESC_SKU,
+  c.DESC_MARCA,
+  c.DESC_ESTADO,
+  CONCAT(c.COD_DIVISION, ' - ', c.DESC_DIVISION) AS DIVISION,
+  CONCAT(c.COD_DEPARTAMENTO, ' - ', c.DESC_DEPARTAMENTO) AS DEPARTAMENTO,
+  CONCAT(c.COD_SUBDEPARTAMENTO, ' - ', c.DESC_SUBDEPARTAMENTO) AS SUBDEPARTAMENTO,
+  CONCAT(c.COD_CLASE, ' - ', c.DESC_CLASE) AS CLASE,
+  CONCAT(c.COD_SUBCLASE, ' - ', c.DESC_SUBCLASE) AS SUBCLASE,
+  MIN_PRES_STOCK,
+  TOP90,
+  STATUS_2,
+  c.F_CANT AS CASEPACK_CANTIDAD,
+  c.UNIDADMEDIDA,
+  DSG_VSD_FDS_12S,
+  LINEAR,
+  CAPACITY,
+  CAPACITY_UNRESTRICTED,
+  DFACINGS,
+  HFACINGS,
+  VFACINGS,
+  FLAG_CAPACITY,
+  OH,
+  INDICE_SURTIDO,
+  INDICE_SURTIDO_2 AS INDICE_SURTIDO_PMM,
+  UNIDADESVENTA_FDS_12S,
+  MONTOVENTASI_FDS_12S,
+  UNIDADESVENTA_6M,
+  MONTOVENTASI_6M,
+  UNIDADESVENTAPPG_6M,
+  MONTOVENTASIPPG_6M
+FROM `tot-bi-corp-tottusone-prd.tot_bi_planifcomercial_cl_vw.VW_REPORT_TOT_BI_CL_CATMAN`a
+JOIN `tot-corp-comer-sbx.svw_tot_bi_corp_datalake_prd_acc_tot_bi_cl_prd.svw_LK_ORG_LOCALFISICO` b
+  ON a.loc_id = b.ID_LOCALFISICO
+JOIN `tot-bi-corp-tottusone-prd.svw_tot_bi_corp_datalake_prd_trf_tot_bi_cl_prd_ent.LK_ATR_PRODUCTO` c 
+  ON a.prod_id = c.ID_SKU
+WHERE c.COD_DIVISION IN ('J01')
+AND ORDEN_SUB_CLUSTER NOT IN ('19.NO CONSIDERAR')
+AND c.DESC_ESTADO IN ('Activo', 'Inactivo', 'Descontinuado')
+AND ORDEN_SUB_CLUSTER IS NOT NULL
+LIMIT 999999999999;  
+
+END;
